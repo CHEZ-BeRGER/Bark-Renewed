@@ -4,4 +4,5 @@ There will be big gaps in between updates because I'm new to coding so this as o
 
 ![Alt text](https://gorilla-tag-mods.com/wp-content/uploads/2024/12/Bark-Mod-Menu.webp)
 
-This is also a remake so it can work with newer versions/all versions of Bepinex that are compatibe.
+This is also a remake so it can work with newer versions/all versions of Bepinex that are compatible. 
+Sadly the Christmas update model will have to stay forever since I have no idea how to make a model for it.
