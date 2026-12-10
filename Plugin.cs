@@ -1,7 +1,6 @@
 ﻿using BepInEx;
 using System;
 using UnityEngine;
-using Utilla;
 using Bark.GUI;
 using Bark.Tools;
 using Bark.Extensions;
@@ -17,14 +16,14 @@ using HarmonyLib;
 using System.Collections;
 using GorillaNetworking;
 using Photon.Pun;
+using Photon.Realtime;
+using ExitGames.Client.Photon;
 
 namespace Bark
 {
-    [ModdedGamemode]
-    [BepInDependency("org.legoandmars.gorillatag.utilla", "1.5.0")]
     [BepInPlugin(PluginInfo.GUID, PluginInfo.Name, PluginInfo.Version)]
 
-    public class Plugin : BaseUnityPlugin
+    public class Plugin : BaseUnityPlugin, IInRoomCallbacks
     {
         public static Plugin Instance;
         public static bool initialized, inRoom;
@@ -45,6 +44,11 @@ namespace Bark
             Logging.Debug("Menu:", menuController, "Plugin Enabled:", pluginEnabled, "InRoom:", inRoom);
             try
             {
+                if (monkeMenuPrefab == null)
+                {
+                    Logging.Debug("Bark menu prefab has not loaded");
+                    return;
+                }
                 gt = this.gameObject.GetOrAddComponent<GestureTracker>();
                 nph = this.gameObject.GetOrAddComponent<NetworkPropertyHandler>();  
                 menuController = Instantiate(monkeMenuPrefab).AddComponent<MenuController>();
@@ -67,6 +71,12 @@ namespace Bark
             catch (Exception e)
             {
                 Logging.Exception(e);
+            }
+            finally
+            {
+                menuController = null;
+                gt = null;
+                nph = null;
             }
         }
 
@@ -95,13 +105,34 @@ namespace Bark
             try
             {
                 Logging.Debug("Start");
-                Utilla.Events.GameInitialized += OnGameInitialized;
                 assetBundle = AssetUtils.LoadAssetBundle("Bark/Resources/barkbundle");
                 monkeMenuPrefab = assetBundle.LoadAsset<GameObject>("Bark Menu");
+                StartCoroutine(InitializeWhenReady());
             }
             catch (Exception e)
             {
                 Logging.Exception(e);
+            }
+        }
+
+        IEnumerator InitializeWhenReady()
+        {
+            while (!initialized)
+            {
+                if (GorillaNetworking.PlayFabAuthenticator.instance != null &&
+                    GorillaLocomotion.Player.Instance != null)
+                {
+                    OnGameInitialized();
+                    break;
+                }
+                yield return new WaitForSeconds(.5f);
+            }
+
+            if (PhotonNetwork.InRoom)
+            {
+                inRoom = true;
+                if (pluginEnabled)
+                    Setup();
             }
         }
 
@@ -155,6 +186,7 @@ namespace Bark
                 Logging.Debug("OnEnable");
                 this.pluginEnabled = true;
                 HarmonyPatches.ApplyHarmonyPatches();
+                PhotonNetwork.AddCallbackTarget(this);
                 if (initialized)
                     Setup();
             }
@@ -171,6 +203,7 @@ namespace Bark
                 Logging.Debug("OnDisable");
                 this.pluginEnabled = false;
                 HarmonyPatches.RemoveHarmonyPatches();
+                PhotonNetwork.RemoveCallbackTarget(this);
                 Cleanup();
             }
             catch (Exception e)
@@ -179,13 +212,20 @@ namespace Bark
             }
         }
 
-        void OnGameInitialized(object sender, EventArgs e)
+        void OnDestroy()
+        {
+            PhotonNetwork.RemoveCallbackTarget(this);
+            Cleanup();
+        }
+
+        void OnGameInitialized()
         {
             try
             {
                 Logging.Debug("OnGameInitialized");
                 initialized = true;
-                string platform = (string)Traverse.Create(GorillaNetworking.PlayFabAuthenticator.instance).Field("platform").GetValue();
+                object platformValue = Traverse.Create(GorillaNetworking.PlayFabAuthenticator.instance).Field("platform").GetValue();
+                string platform = platformValue?.ToString() ?? string.Empty;
                 Logging.Info("Platform: ", platform);
                 IsSteam = platform.ToLower().Contains("steam");
                 if (DebugMode)
@@ -197,21 +237,27 @@ namespace Bark
             }
         }
 
-        [ModdedGamemodeJoin]
-        void RoomJoined(string gamemode)
+        public void OnJoinedRoom()
         {
-            Logging.Debug("RoomJoined");
+            Logging.Debug("Joined room");
             inRoom = true;
             Setup();
         }
 
-        [ModdedGamemodeLeave]
-        void RoomLeft(string gamemode)
+        public void OnLeftRoom()
         {
-            Logging.Debug("RoomLeft");
+            Logging.Debug("Left room");
             inRoom = false;
             Cleanup();
         }
+
+        public void OnPlayerEnteredRoom(Player newPlayer) { }
+
+        public void OnPlayerLeftRoom(Player otherPlayer) { }
+
+        public void OnRoomPropertiesUpdate(ExitGames.Client.Photon.Hashtable propertiesThatChanged) { }
+
+        public void OnPlayerPropertiesUpdate(Player targetPlayer, ExitGames.Client.Photon.Hashtable changedProps) { }
 
         public void JoinLobby(string name, string gamemode)
         {
@@ -221,23 +267,31 @@ namespace Bark
         IEnumerator JoinLobbyInternal(string name, string gamemode)
         {
             PhotonNetworkController.Instance.AttemptDisconnect();
-            do
+            float disconnectTimeout = Time.time + 10f;
+            while (PhotonNetwork.InRoom && Time.time < disconnectTimeout)
             {
                 yield return new WaitForSeconds(1f);
                 Logging.Debug("Waiting to disconnect");
             }
-            while (PhotonNetwork.InRoom);
+
+            if (PhotonNetwork.InRoom)
+            {
+                Logging.Info("Timed out waiting to disconnect");
+                yield break;
+            }
             
             string gamemodeCache = GorillaComputer.instance.currentGameMode;
             Logging.Debug("Changing gamemode from", gamemodeCache, "to", gamemode);
             GorillaComputer.instance.currentGameMode = gamemode;
             PhotonNetworkController.Instance.AttemptToJoinSpecificRoom(name);
 
-            while (!PhotonNetwork.InRoom)
+            float joinTimeout = Time.time + 20f;
+            while (!PhotonNetwork.InRoom && Time.time < joinTimeout)
             {
                 yield return new WaitForSeconds(1f);
                 Logging.Debug("Waiting to connect");
             }
+
             GorillaComputer.instance.currentGameMode = gamemodeCache;
         }
     }

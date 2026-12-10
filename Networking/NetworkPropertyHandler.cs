@@ -42,7 +42,9 @@ namespace Bark.Networking
             if (targetPlayer == PhotonNetwork.LocalPlayer) return;
             if (changedProps.ContainsKey(BarkModule.enabledModulesKey))
             {
-                networkedPlayers[targetPlayer].hasBark = true;
+                if (!networkedPlayers.TryGetValue(targetPlayer, out NetworkedPlayer networkedPlayer))
+                    return;
+                networkedPlayer.hasBark = true;
                 var enabledModules = (Dictionary<string, bool>)changedProps[BarkModule.enabledModulesKey];
                 //Logging.Debug(targetPlayer.NickName, "toggled mods:");
                 foreach (var mod in enabledModules)
@@ -57,9 +59,9 @@ namespace Bark.Networking
         {
             base.OnPlayerLeftRoom(otherPlayer);
             OnPlayerLeft?.Invoke(otherPlayer);
-            if (networkedPlayers.ContainsKey(otherPlayer))
+            if (networkedPlayers.TryGetValue(otherPlayer, out NetworkedPlayer networkedPlayer))
             {
-                Destroy(networkedPlayers[otherPlayer]);
+                Destroy(networkedPlayer);
                 networkedPlayers.Remove(otherPlayer);
             }
         }
@@ -92,12 +94,21 @@ namespace Bark.Networking
                         yield return new WaitForSeconds(.1f);
                         continue;
                     }
+                    break;
                 }
+            }
+            if (rig is null)
+            {
+                Logging.Debug("Could not find VR rig for", player.NickName);
+                yield break;
             }
             var np = rig.gameObject.GetOrAddComponent<NetworkedPlayer>();
             np.owner = player;
             np.rig = rig;
-            networkedPlayers.Add(player, np);
+            if (!networkedPlayers.ContainsKey(player))
+                networkedPlayers.Add(player, np);
+            else
+                Destroy(np);
         }
 
         float lastPropertyUpdate;
