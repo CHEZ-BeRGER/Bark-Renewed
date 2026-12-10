@@ -118,7 +118,12 @@ namespace Bark.Gestures
 
         void Update()
         {
-            ControllerInputPollerExt.Instance.Update();
+            if (!leftController.isValid)
+                leftController = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
+            if (!rightController.isValid)
+                rightController = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
+
+            ControllerInputPollerExt.Instance?.Update();
             UpdateValues();
             TrackBodyVectors();
             TrackGlideGesture();
@@ -319,14 +324,20 @@ namespace Bark.Gestures
             rightHand?.Obliterate();
             leftPointerObj?.Obliterate();
             rightPointerObj?.Obliterate();
-            Instance = null;
+            chest?.Obliterate();
+            if (Instance == this)
+                Instance = null;
             OnMeatBeat = null;
+            OnGlide = null;
+            OnIlluminati = null;
+            OnKamehameha = null;
         }
 
         public void HapticPulse(bool isLeft, float strength = .5f, float duration = .05f)
         {
             var hand = isLeft ? leftController : rightController;
-            hand.SendHapticImpulse(0u, strength, duration);
+            if (hand.isValid)
+                hand.SendHapticImpulse(0u, strength, duration);
         }
 
         public InputTracker GetInputTracker(string name, XRNode node)
