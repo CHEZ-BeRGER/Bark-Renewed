@@ -2,6 +2,8 @@
 {
     public static class CI
     {
-        public static void Init() { /* Do nothing */ }
+        public static void Init()
+        {
+        }
     }
 }

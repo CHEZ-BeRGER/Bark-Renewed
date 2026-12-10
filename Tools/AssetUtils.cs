@@ -58,6 +58,11 @@ namespace Bark
         {
             path = FormatPath(path);
             Stream stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(path);
+            if (stream == null)
+            {
+                Console.WriteLine($"Embedded asset bundle not found: {path}");
+                return null;
+            }
             AssetBundle bundle = AssetBundle.LoadFromStream(stream);
             stream.Close();
             return bundle;

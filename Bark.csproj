@@ -10,6 +10,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Remove="GUI\WithCI\**\*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="MakeRelease.ps1" />
     <EmbeddedResource Include="Resources\barkbundle" />
   </ItemGroup>
@@ -293,15 +297,6 @@
     </Reference>
     <Reference Include="UnityEngine.XRModule">
       <HintPath>$(GameAssemblyPath)\UnityEngine.XRModule.dll</HintPath>
-    </Reference>
-    <Reference Include="ComputerInterface">
-      <HintPath>$(OculusPluginsPath)\ComputerInterface\ComputerInterface.dll</HintPath>
-    </Reference>
-    <Reference Include="Bepinject">
-      <HintPath>$(OculusPluginsPath)\Bepinject-Auros\Bepinject.dll</HintPath>
-    </Reference>
-    <Reference Include="Zenject">
-      <HintPath>$(OculusPluginsPath)\Extenject\Zenject.dll</HintPath>
     </Reference>
     <Reference Include="websocket-sharp">
       <HintPath>$(GameAssemblyPath)\websocket-sharp.dll</HintPath>

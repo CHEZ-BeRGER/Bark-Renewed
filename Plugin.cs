@@ -106,7 +106,9 @@ namespace Bark
             {
                 Logging.Debug("Start");
                 assetBundle = AssetUtils.LoadAssetBundle("Bark/Resources/barkbundle");
-                monkeMenuPrefab = assetBundle.LoadAsset<GameObject>("Bark Menu");
+                if (assetBundle != null)
+                    monkeMenuPrefab = assetBundle.LoadAsset<GameObject>("Bark Menu");
+                OnGameInitialized();
                 StartCoroutine(InitializeWhenReady());
             }
             catch (Exception e)
@@ -117,16 +119,7 @@ namespace Bark
 
         IEnumerator InitializeWhenReady()
         {
-            while (!initialized)
-            {
-                if (GorillaNetworking.PlayFabAuthenticator.instance != null &&
-                    GorillaLocomotion.Player.Instance != null)
-                {
-                    OnGameInitialized();
-                    break;
-                }
-                yield return new WaitForSeconds(.5f);
-            }
+            yield return null;
 
             if (PhotonNetwork.InRoom)
             {
@@ -187,8 +180,11 @@ namespace Bark
                 this.pluginEnabled = true;
                 HarmonyPatches.ApplyHarmonyPatches();
                 PhotonNetwork.AddCallbackTarget(this);
-                if (initialized)
+                if (PhotonNetwork.InRoom)
+                {
+                    inRoom = true;
                     Setup();
+                }
             }
             catch (Exception e)
             {
@@ -224,10 +220,18 @@ namespace Bark
             {
                 Logging.Debug("OnGameInitialized");
                 initialized = true;
-                object platformValue = Traverse.Create(GorillaNetworking.PlayFabAuthenticator.instance).Field("platform").GetValue();
-                string platform = platformValue?.ToString() ?? string.Empty;
-                Logging.Info("Platform: ", platform);
+                string platform = string.Empty;
+                if (GorillaNetworking.PlayFabAuthenticator.instance != null)
+                {
+                    Traverse platformField = Traverse.Create(GorillaNetworking.PlayFabAuthenticator.instance).Field("platform");
+                    object platformValue = platformField.FieldExists() ? platformField.GetValue() : null;
+                    platform = platformValue?.ToString() ?? string.Empty;
+                }
                 IsSteam = platform.ToLower().Contains("steam");
+                if (string.IsNullOrEmpty(platform))
+                    IsSteam = Application.platform == RuntimePlatform.WindowsPlayer ||
+                        Application.platform == RuntimePlatform.LinuxPlayer;
+                Logging.Info("Platform: ", platform, "IsSteam: ", IsSteam);
                 if (DebugMode)
                     CreateDebugGUI();
             }
